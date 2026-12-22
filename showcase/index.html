@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Resolution Time Forecasting</title>
+<style>
+  :root {
+    --bg: #0f1117; --surface: #1a1d27; --border: #2a2d3a;
+    --text: #e2e4ed; --muted: #8b8fa8; --accent: #5b7fff;
+    --warn: #f5a623; --ok: #43c880; --bad: #e05454;
+    --mono: 'JetBrains Mono', 'Fira Code', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: system-ui, sans-serif;
+    line-height: 1.6; padding: 2rem 1rem; }
+  .container { max-width: 920px; margin: 0 auto; }
+
+  .synthetic-banner {
+    background: #3a2000; border: 1px solid #c47800; border-radius: 6px;
+    padding: .6rem 1rem; margin-bottom: 1.5rem; font-size: .85rem;
+    color: #f5a623; text-align: center; letter-spacing: .03em;
+  }
+
+  h1 { font-size: 1.9rem; font-weight: 700; letter-spacing: -.02em; }
+  h1 span { color: var(--accent); }
+  .subtitle { color: var(--muted); margin-top: .4rem; font-size: .95rem; }
+  .meta { margin-top: .6rem; display: flex; gap: 1rem; flex-wrap: wrap; }
+  .meta span { background: var(--surface); border: 1px solid var(--border);
+    border-radius: 4px; padding: .2rem .6rem; font-size: .8rem; color: var(--muted); }
+
+  .section { background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 1.4rem; margin-top: 1.2rem; }
+  .section-title { font-size: 1rem; font-weight: 600; margin-bottom: .8rem;
+    display: flex; align-items: center; gap: .5rem; }
+  .badge { font-size: .72rem; padding: .15rem .5rem; border-radius: 999px;
+    font-weight: 600; letter-spacing: .04em; }
+  .badge-ok   { background: #0d2a1a; color: var(--ok);  border: 1px solid #1a5030; }
+  .badge-warn { background: #3a2800; color: var(--warn); border: 1px solid #6a4000; }
+  .badge-lock { background: #1a1a3a; color: #8888ff;    border: 1px solid #3030aa; }
+
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  th { text-align: left; color: var(--muted); font-weight: 500;
+    border-bottom: 1px solid var(--border); padding: .5rem .6rem; }
+  td { padding: .45rem .6rem; border-bottom: 1px solid #1e2130; font-family: var(--mono); }
+  tr:last-child td { border-bottom: none; }
+  .best-row td { color: var(--ok); }
+
+  .metric-row { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: .4rem; }
+  .metric-box { background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; padding: .8rem 1.1rem; min-width: 140px; }
+  .metric-label { font-size: .75rem; color: var(--muted); text-transform: uppercase;
+    letter-spacing: .06em; }
+  .metric-value { font-size: 1.3rem; font-weight: 700; font-family: var(--mono); margin-top: .2rem; }
+  .metric-sub { font-size: .78rem; color: var(--muted); margin-top: .15rem; font-family: var(--mono); }
+
+  .ok   { color: var(--ok); }
+  .warn { color: var(--warn); }
+  .bad  { color: var(--bad); }
+
+  .note-box { background: #12141e; border-left: 3px solid var(--border);
+    border-radius: 0 4px 4px 0; padding: .7rem 1rem; margin-top: .9rem;
+    font-size: .84rem; color: var(--muted); line-height: 1.5; }
+  .note-box.warn-note { border-left-color: var(--warn); }
+  .note-box.ok-note   { border-left-color: var(--ok); }
+
+  .code-block { background: #0a0c14; border: 1px solid var(--border);
+    border-radius: 6px; padding: 1rem; font-family: var(--mono); font-size: .82rem;
+    color: #c8ccdd; margin-top: .6rem; overflow-x: auto; }
+
+  .route-card { background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; padding: .8rem 1rem; margin-top: .6rem; }
+  .route-id { font-family: var(--mono); font-size: .8rem; color: var(--muted); }
+  .route-label { font-weight: 600; font-size: .95rem; margin-top: .2rem; }
+  .route-meta { font-family: var(--mono); font-size: .78rem; color: var(--muted);
+    margin-top: .3rem; }
+  .self-service { color: var(--ok); }
+  .standard     { color: var(--accent); }
+  .specialist   { color: var(--warn); }
+  .escalation   { color: var(--bad); }
+
+  .footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--border);
+    font-size: .78rem; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="synthetic-banner">
+    ⚠ SYNTHETIC DATA — not real support operations or business results. Ground truth is planted; results match by design.
+  </div>
+
+  <h1>Resolution Time <span>Forecasting</span></h1>
+  <p class="subtitle">Service-Request Queue Routing &nbsp;|&nbsp; B2B SaaS Support Operations</p>
+  <div class="meta">
+    <span>Stakeholder: Ops Manager</span>
+    <span>Decision: Queue Routing</span>
+    <span>N = 5,000 tickets / 18 months</span>
+    <span>Python + NumPy · No sklearn</span>
+  </div>
+
+  <!-- Split -->
+  <div class="section">
+    <div class="section-title">
+      [1] Chronological Split
+      <span class="badge badge-ok">✓ Temporal Integrity</span>
+    </div>
+    <table>
+      <thead><tr><th>Split</th><th>N (all)</th><th>Censored</th><th>Window</th></tr></thead>
+      <tbody>
+        <tr><td>Train (70%)</td><td>3,525</td><td>0 (0.0%)</td><td>Jan 2023 → Jan 2024</td></tr>
+        <tr><td>Val (15%)</td><td>762</td><td>0 (0.0%)</td><td>Jan 2024 → Apr 2024</td></tr>
+        <tr><td>Test (15%)</td><td>713</td><td>30 (4.2%)</td><td>Apr 2024 → Jun 2024</td></tr>
+      </tbody>
+    </table>
+    <div class="note-box ok-note">
+      Split is by time boundary, not random sampling. Test data is strictly AFTER training data —
+      no future tickets appear in the training set. <strong>Right-censored tickets</strong> (open at
+      observation cutoff) appear near the end of the window and are excluded from training/evaluation.
+    </div>
+  </div>
+
+  <!-- Leakage -->
+  <div class="section">
+    <div class="section-title">
+      [2] Intake-Time-Only Constraint
+      <span class="badge badge-lock">LeakageError Guard</span>
+    </div>
+    <div class="metric-row">
+      <div class="metric-box">
+        <div class="metric-label">Status</div>
+        <div class="metric-value ok">✓ PASS</div>
+        <div class="metric-sub">all features safe</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">Blocked Fields</div>
+        <div class="metric-value" style="font-size:.9rem">6 fields</div>
+        <div class="metric-sub">post-intake only</div>
+      </div>
+    </div>
+    <div class="code-block">
+# Fields blocked by LeakageError — not available at ticket creation:
+LEAKY_FEATURES = {
+    "assignee_id",          # assigned by dispatcher after intake
+    "escalated",            # flag set during resolution workflow
+    "close_reason",         # set when ticket is closed
+    "department",           # assigned post-intake
+    "resolution_category",  # post-hoc categorization
+    "resolution_hours",     # the target — not a feature
+}
+    </div>
+    <div class="note-box ok-note">
+      <code>validate_features(feature_names)</code> raises <code>LeakageError</code> at build time
+      if any post-intake column is included. This is enforced programmatically, not by convention.
+    </div>
+  </div>
+
+  <!-- Models -->
+  <div class="section">
+    <div class="section-title">
+      [3] Model Comparison (test set, 683 uncensored tickets)
+      <span class="badge badge-ok">LogLinear Wins</span>
+    </div>
+    <table>
+      <thead><tr><th>Model</th><th>MAE (h)</th><th>MdAE (h)</th><th>MAPE %</th><th>RMSLE</th><th>PI Coverage</th></tr></thead>
+      <tbody>
+        <tr><td>GlobalMedian</td><td>37.21</td><td>21.24</td><td>118.0</td><td>0.9374</td><td>—</td></tr>
+        <tr><td>CategoryMedian</td><td>33.40</td><td>17.13</td><td>95.1</td><td>0.7929</td><td>—</td></tr>
+        <tr><td>PriorityMedian</td><td>33.42</td><td>18.39</td><td>82.3</td><td>0.7821</td><td>—</td></tr>
+        <tr><td>CategoryPriorityMedian</td><td>26.51</td><td>11.99</td><td>55.6</td><td>0.5672</td><td>—</td></tr>
+        <tr class="best-row"><td>LogLinearRegression</td><td>24.27</td><td>11.81</td><td>51.5</td><td>0.5274</td><td>90%</td></tr>
+      </tbody>
+    </table>
+    <div class="note-box">
+      Log-OLS (normal equations, numpy only — no sklearn) outperforms the best baseline on all
+      metrics. Improvement over CategoryPriorityMedian: −8% MAE. The model captures cyclical
+      time-of-day effects, queue backlog impact, and channel × priority interactions that
+      category/priority medians cannot express.
+    </div>
+  </div>
+
+  <!-- Calibration -->
+  <div class="section">
+    <div class="section-title">
+      [4] Prediction Interval Calibration (90% nominal, residual bootstrap)
+      <span class="badge badge-ok">MACE = 0.016</span>
+    </div>
+    <table>
+      <thead><tr><th>Nominal Coverage</th><th>Empirical Coverage</th><th>Gap</th></tr></thead>
+      <tbody>
+        <tr><td>50%</td><td>51%</td><td class="ok">+0.007</td></tr>
+        <tr><td>70%</td><td>73%</td><td class="ok">+0.028</td></tr>
+        <tr><td>80%</td><td>84%</td><td class="ok">+0.039</td></tr>
+        <tr><td>90%</td><td>90%</td><td class="ok">−0.002</td></tr>
+        <tr><td>95%</td><td>96%</td><td class="ok">+0.005</td></tr>
+      </tbody>
+    </table>
+    <div class="note-box ok-note">
+      Residuals fit on training data; calibration checked on held-out validation.
+      MACE = 0.016 &lt; 0.05 threshold — intervals are well-calibrated.
+      Intervals tend to be slightly wider than nominal at lower coverage levels (conservative).
+    </div>
+  </div>
+
+  <!-- Per-Category Errors -->
+  <div class="section">
+    <div class="section-title">[5] Per-Category Errors</div>
+    <table>
+      <thead><tr><th>Category</th><th>MAE (h)</th><th>MdAE (h)</th><th>N</th><th>Ground Truth Base</th></tr></thead>
+      <tbody>
+        <tr><td>account</td><td class="ok">9.12</td><td class="ok">5.64</td><td>137</td><td>12h</td></tr>
+        <tr><td>billing</td><td>14.26</td><td>9.46</td><td>175</td><td>18h</td></tr>
+        <tr><td>other</td><td>13.83</td><td>9.23</td><td>79</td><td>24h</td></tr>
+        <tr><td>technical</td><td class="warn">31.57</td><td class="warn">19.66</td><td>192</td><td>36h</td></tr>
+        <tr><td>shipping</td><td class="bad">56.80</td><td class="bad">28.54</td><td>100</td><td>72h</td></tr>
+      </tbody>
+    </table>
+    <div class="note-box warn-note">
+      Shipping and technical tickets have the highest absolute error — expected because they also
+      have the highest base resolution times and highest variance. MdAE is more informative here:
+      shipping MdAE = 28.5h on a 72h base → typical error is ~40% of expected resolution time.
+    </div>
+  </div>
+
+  <!-- Routing -->
+  <div class="section">
+    <div class="section-title">[6] Example Routing Decisions</div>
+
+    <div class="route-card">
+      <div class="route-id">#9001 · technical / critical · phone · queue=25</div>
+      <div class="route-label standard">Standard Support (< 24h SLA)</div>
+      <div class="route-meta">Predicted: 8.1h &nbsp;|&nbsp; 90% PI: [3.5h, 18.9h] &nbsp;|&nbsp; Confidence: LOW</div>
+    </div>
+
+    <div class="route-card">
+      <div class="route-id">#9002 · billing / low · email · off-hours · queue=5</div>
+      <div class="route-label specialist">Specialist Queue (3-day SLA)</div>
+      <div class="route-meta">Predicted: 60.2h &nbsp;|&nbsp; 90% PI: [26.1h, 138.6h] &nbsp;|&nbsp; Confidence: LOW</div>
+    </div>
+
+    <div class="route-card">
+      <div class="route-id">#9003 · account / high · web · business hours · queue=10</div>
+      <div class="route-label standard">Standard Support (< 24h SLA)</div>
+      <div class="route-meta">Predicted: 7.2h &nbsp;|&nbsp; 90% PI: [3.1h, 16.6h] &nbsp;|&nbsp; Confidence: LOW</div>
+    </div>
+
+    <div class="note-box warn-note">
+      Wide prediction intervals reflect genuine uncertainty in service-time distributions.
+      "Confidence: LOW" is triggered when the interval width exceeds 50% of the point estimate.
+      In production, LOW confidence tickets could trigger human review of the routing decision.
+    </div>
+  </div>
+
+  <!-- NYC 311 -->
+  <div class="section">
+    <div class="section-title">
+      [7] NYC 311 Open Data Adapter
+      <span class="badge badge-warn">OPT-IN ONLY</span>
+    </div>
+    <div class="code-block">
+# Requires explicit opt-in — no credentials needed (public dataset)
+# No network calls are made in tests or demos
+
+from src.adapters.nyc311_adapter import NYC311Adapter
+
+adapter = NYC311Adapter(enable=True)   # explicit opt-in
+tickets = adapter.fetch(
+    limit=500,
+    complaint_type="HEAT/HOT WATER",
+    start_date="2023-01-01",
+    end_date="2024-06-30",
+)
+# Returns standard ticket schema: category, priority, channel, region,
+# hour_of_day, day_of_week, queue_size_at_intake=0, reporter_prior_tickets=0
+
+# Fields excluded for privacy:
+#   incident_address, latitude, longitude, bbl, community_board
+# Fields excluded as leakage:
+#   agency_name, resolution_description, resolution_action_updated_date
+    </div>
+  </div>
+
+  <div class="footer">
+    109 tests passing &nbsp;|&nbsp; LogLinear MAE=24.3h vs baseline 26.5h &nbsp;|&nbsp;
+    90% PI coverage=90%, MACE=0.016 &nbsp;|&nbsp; Python + NumPy only &nbsp;|&nbsp; ⚠ SYNTHETIC DATA
+  </div>
+
+</div>
+</body>
+</html>
